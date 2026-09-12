@@ -1,0 +1,1395 @@
+{
+  "openapi": "3.0.2",
+  "info": {
+    "title": "Emotion Monitoring Service",
+    "description": "Сервис мониторинга эмоций. Сервис хранит информацию о людях, которых сканируют (Subject), о сеансах распознавания (Session), о каждом зафиксированном событии распознавания эмоции (EmotionRecord) и о справочнике эмоций (EmotionType). Лабораторная работа №1 по дисциплине \"Сервис ориентированные системы\".\n",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://ems.sos.lr1.example/api/v1",
+      "description": "Продуктовый сервер"
+    },
+    {
+      "url": "http://localhost:8080/api/v1",
+      "description": "Локальный сервер разработки"
+    }
+  ],
+  "tags": [
+    {
+      "name": "subjects",
+      "description": "Люди, которых сканируем"
+    },
+    {
+      "name": "sessions",
+      "description": "Сеансы распознавания"
+    },
+    {
+      "name": "emotion-records",
+      "description": "Зафиксированные эмоции"
+    },
+    {
+      "name": "emotion-types",
+      "description": "Справочник эмоций"
+    }
+  ],
+  "paths": {
+    "/subjects": {
+      "get": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Получение всех субъектов",
+        "operationId": "getAllSubjects",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Кол-во возвращаемых объектов. По умолчанию 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Сколько объектов от начала необходимо пропустить",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список полученных субъектов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Subject"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Создание нового субъекта",
+        "operationId": "createSubject",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Субъект создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subjects/{subjectId}": {
+      "get": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Получение субъекта по id",
+        "operationId": "getSubjectById",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "description": "Id субъекта",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Найденный субъект",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subject"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Субъект не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Обновление субъекта по id",
+        "operationId": "updateSubjectById",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "description": "Id субъекта",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленный субъект",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subject"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Субъект не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Удаление субъекта по id",
+        "operationId": "deleteSubjectById",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "description": "Id субъекта",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Субъект удален"
+          },
+          "404": {
+            "description": "Субъект не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Получение всех сеансов",
+        "operationId": "getAllSessions",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "description": "Фильтр по id субъекта",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Кол-во возвращаемых объектов. По умолчанию 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Сколько объектов от начала необходимо пропустить",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список полученных сеансов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Session"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Создание нового сеанса",
+        "operationId": "createSession",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Сеанс создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{sessionId}": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Получение сеанса по id",
+        "operationId": "getSessionById",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Id сеанса",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Найденный сеанс",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Сеанс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Обновление сеанса по id",
+        "operationId": "updateSessionById",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Id сеанса",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленный сеанс",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Сеанс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Удаление сеанса по id",
+        "operationId": "deleteSessionById",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "description": "Id сеанса",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Сеанс удален"
+          },
+          "404": {
+            "description": "Сеанс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emotion-records": {
+      "get": {
+        "tags": [
+          "emotion-records"
+        ],
+        "summary": "Получение всех записей об эмоциях",
+        "operationId": "getAllEmotionRecords",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "query",
+            "description": "Фильтр по id сеанса",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Кол-во возвращаемых объектов. По умолчанию 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Сколько объектов от начала необходимо пропустить",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список полученных записей об эмоциях",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmotionRecord"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "emotion-records"
+        ],
+        "summary": "Создание новой записи об эмоции",
+        "operationId": "createEmotionRecord",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmotionRecordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emotion-records/{recordId}": {
+      "get": {
+        "tags": [
+          "emotion-records"
+        ],
+        "summary": "Получение записи об эмоции по id",
+        "operationId": "getEmotionRecordById",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "description": "Id записи",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Найденная запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "emotion-records"
+        ],
+        "summary": "Обновление записи об эмоции по id",
+        "operationId": "updateEmotionRecordById",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "description": "Id записи",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmotionRecordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленная запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "emotion-records"
+        ],
+        "summary": "Удаление записи об эмоции по id",
+        "operationId": "deleteEmotionRecordById",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "description": "Id записи",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Запись удалена"
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emotion-types": {
+      "get": {
+        "tags": [
+          "emotion-types"
+        ],
+        "summary": "Получение всех типов эмоций",
+        "operationId": "getAllEmotionTypes",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Кол-во возвращаемых объектов. По умолчанию 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Сколько объектов от начала необходимо пропустить",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список полученных типов эмоций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmotionType"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "emotion-types"
+        ],
+        "summary": "Создание нового типа эмоции",
+        "operationId": "createEmotionType",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmotionTypeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Тип эмоции создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionType"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emotion-types/{emotionTypeId}": {
+      "get": {
+        "tags": [
+          "emotion-types"
+        ],
+        "summary": "Получение типа эмоции по id",
+        "operationId": "getEmotionTypeById",
+        "parameters": [
+          {
+            "name": "emotionTypeId",
+            "in": "path",
+            "required": true,
+            "description": "Id типа эмоции",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Найденный тип эмоции",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionType"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Тип эмоции не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "emotion-types"
+        ],
+        "summary": "Обновление типа эмоции по id",
+        "operationId": "updateEmotionTypeById",
+        "parameters": [
+          {
+            "name": "emotionTypeId",
+            "in": "path",
+            "required": true,
+            "description": "Id типа эмоции",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmotionTypeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленный тип эмоции",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmotionType"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Тип эмоции не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "emotion-types"
+        ],
+        "summary": "Удаление типа эмоции по id",
+        "operationId": "deleteEmotionTypeById",
+        "parameters": [
+          {
+            "name": "emotionTypeId",
+            "in": "path",
+            "required": true,
+            "description": "Id типа эмоции",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Тип эмоции удален"
+          },
+          "404": {
+            "description": "Тип эмоции не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Непредвиденная ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Subject": {
+        "type": "object",
+        "description": "Человек, которого сканируем",
+        "required": [
+          "id",
+          "fullName",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Уникальный идентификатор субъекта"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "ФИО субъекта"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата рождения"
+          },
+          "gender": {
+            "type": "string",
+            "description": "Пол субъекта",
+            "enum": [
+              "MALE",
+              "FEMALE",
+              "UNKNOWN"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Дата и время регистрации субъекта в системе"
+          }
+        }
+      },
+      "SubjectInput": {
+        "type": "object",
+        "description": "Данные для создания/обновления субъекта",
+        "required": [
+          "fullName"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE",
+              "UNKNOWN"
+            ]
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "description": "Сеанс распознавания эмоций",
+        "required": [
+          "id",
+          "subjectId",
+          "deviceId",
+          "startedAt",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Уникальный идентификатор сеанса"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id субъекта, которого сканируют"
+          },
+          "deviceId": {
+            "type": "string",
+            "description": "Идентификатор устройства (камеры), с которого идет сканирование"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Время начала сеанса"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Время окончания сеанса. Пусто, если сеанс еще идет"
+          },
+          "status": {
+            "type": "string",
+            "description": "Состояние сеанса",
+            "enum": [
+              "ACTIVE",
+              "FINISHED",
+              "ABORTED"
+            ]
+          }
+        }
+      },
+      "SessionInput": {
+        "type": "object",
+        "description": "Данные для создания/обновления сеанса",
+        "required": [
+          "subjectId",
+          "deviceId",
+          "startedAt"
+        ],
+        "properties": {
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "FINISHED",
+              "ABORTED"
+            ]
+          }
+        }
+      },
+      "EmotionRecord": {
+        "type": "object",
+        "description": "Конкретное событие распознавания эмоции",
+        "required": [
+          "id",
+          "sessionId",
+          "timestamp",
+          "emotionTypeId",
+          "confidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Уникальный идентификатор записи"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id сеанса, в котором зафиксирована эмоция"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Момент времени, когда зафиксирована эмоция"
+          },
+          "emotionTypeId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id типа эмоции из справочника EmotionType"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Уверенность модели распознавания, от 0 до 1"
+          }
+        }
+      },
+      "EmotionRecordInput": {
+        "type": "object",
+        "description": "Данные для создания/обновления записи об эмоции",
+        "required": [
+          "sessionId",
+          "timestamp",
+          "emotionTypeId",
+          "confidence"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "emotionTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "EmotionType": {
+        "type": "object",
+        "description": "Справочник эмоций",
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Уникальный идентификатор типа эмоции"
+          },
+          "code": {
+            "type": "string",
+            "description": "Машинный код эмоции",
+            "example": "happy"
+          },
+          "name": {
+            "type": "string",
+            "description": "Человекочитаемое название эмоции",
+            "example": "Радость"
+          },
+          "description": {
+            "type": "string",
+            "description": "Описание эмоции"
+          }
+        }
+      },
+      "EmotionTypeInput": {
+        "type": "object",
+        "description": "Данные для создания/обновления типа эмоции",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "description": "Описание ошибки",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Код ошибки"
+          },
+          "message": {
+            "type": "string",
+            "description": "Текст ошибки"
+          }
+        }
+      }
+    }
+  }
+}
