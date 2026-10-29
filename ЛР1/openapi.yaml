@@ -1,80 +1,76 @@
 openapi: 3.0.2
 
-# ============================================================
-# INFO OBJECT - основная информация о сервисе
-# ============================================================
+# ===== INFO OBJECT =====
 info:
   title: Emotion Monitoring Service
-  description: >
-    Сервис мониторинга эмоций. Сервис хранит информацию о людях, которых сканируют
-    (Subject), о сеансах распознавания (Session), о каждом зафиксированном событии
-    распознавания эмоции (EmotionRecord) и о справочнике эмоций (EmotionType).
-    Лабораторная работа №1 по дисциплине "Сервис ориентированные системы".
-  version: 1.0.0
+  description: |
+    Сервис мониторинга эмоций. Лабораторная работа №1.
 
-# ============================================================
-# SERVER OBJECT - адреса серверов
-# ============================================================
+    Модель работы:
+    1. Регистрируется устройство (`/devices`) и субъект наблюдения (`/subjects`).
+    2. Создаётся сеанс (`/sessions`) — к нему можно сразу приложить данные для
+       распознавания либо загрузить их позже.
+    3. Данные загружаются как записи сеанса (`/sessions/{sessionId}/recordings`).
+       Загрузка асинхронная: сервис отвечает `202 Accepted`, обработку можно
+       отследить по полю `status`.
+    4. Результаты распознавания сервис создаёт сам и отдаёт только для чтения
+       (`/emotion-records`). Справочник типов эмоций (`/emotion-types`) также
+       доступен только для чтения — он пополняется стороной сервиса, а не
+       клиентом.
+
+    Идентификаторы всех сущностей присваивает сервер, поэтому в телах запросов
+    поле `id` отсутствует.
+  version: 2.0.0
+
+# ===== SERVER OBJECT =====
 servers:
-  - url: https://ems.sos.lr1.example/api/v1
-    description: Продуктовый сервер
   - url: http://localhost:8080/api/v1
-    description: Локальный сервер разработки
+    description: Сервер разработки
 
+# ===== TAGS =====
 tags:
   - name: subjects
-    description: Люди, которых сканируем
+    description: Субъекты наблюдения
+  - name: devices
+    description: Устройства съёма данных
   - name: sessions
-    description: Сеансы распознавания
+    description: Сеансы мониторинга
+  - name: recordings
+    description: Загрузка данных для распознавания
   - name: emotion-records
-    description: Зафиксированные эмоции
+    description: Результаты распознавания (только чтение)
   - name: emotion-types
-    description: Справочник эмоций
+    description: Справочник типов эмоций (только чтение)
 
-# ============================================================
-# PATHS OBJECT - конечные точки (endpoints)
-# ============================================================
+# ===== PATHS OBJECT =====
 paths:
 
-  # ---------- SUBJECT ----------
+  # ---------- Subject ----------
   /subjects:
     get:
       tags: [subjects]
       summary: Получение всех субъектов
       operationId: getAllSubjects
       parameters:
-        - name: limit
-          in: query
-          description: Кол-во возвращаемых объектов. По умолчанию 100
-          required: false
-          schema:
-            type: integer
-            format: int64
-        - name: offset
-          in: query
-          description: Сколько объектов от начала необходимо пропустить
-          required: false
-          schema:
-            type: integer
-            format: int64
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
-          description: Список полученных субъектов
+          description: Список субъектов
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
     post:
       tags: [subjects]
-      summary: Создание нового субъекта
+      summary: Создание субъекта
+      description: Идентификатор субъекта присваивает сервер.
       operationId: createSubject
       requestBody:
         required: true
@@ -85,36 +81,28 @@ paths:
       responses:
         "201":
           description: Субъект создан
+          headers:
+            Location:
+              description: Ссылка на созданного субъекта
+              schema:
+                type: string
+                format: uri-reference
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Subject"
         "400":
-          description: Некорректные данные запроса
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/BadRequest"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-  /subjects/{subjectId}:
+  /subjects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SubjectId"
     get:
       tags: [subjects]
       summary: Получение субъекта по id
       operationId: getSubjectById
-      parameters:
-        - name: subjectId
-          in: path
-          required: true
-          description: Id субъекта
-          schema:
-            type: string
-            format: uuid
       responses:
         "200":
           description: Найденный субъект
@@ -123,29 +111,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Subject"
         "404":
-          description: Субъект не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
     put:
       tags: [subjects]
       summary: Обновление субъекта по id
       operationId: updateSubjectById
-      parameters:
-        - name: subjectId
-          in: path
-          required: true
-          description: Id субъекта
-          schema:
-            type: string
-            format: uuid
       requestBody:
         required: true
         content:
@@ -154,52 +126,159 @@ paths:
               $ref: "#/components/schemas/SubjectInput"
       responses:
         "200":
-          description: Обновленный субъект
+          description: Обновлённый субъект
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
-          description: Субъект не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
     delete:
       tags: [subjects]
       summary: Удаление субъекта по id
       operationId: deleteSubjectById
-      parameters:
-        - name: subjectId
-          in: path
-          required: true
-          description: Id субъекта
-          schema:
-            type: string
-            format: uuid
       responses:
         "204":
-          description: Субъект удален
+          description: Субъект удалён
         "404":
-          description: Субъект не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
-          description: Непредвиденная ошибка
+          $ref: "#/components/responses/UnexpectedError"
+
+  # ---------- Device ----------
+  /devices:
+    get:
+      tags: [devices]
+      summary: Получение списка устройств
+      description: |
+        Возвращает зарегистрированные устройства. Фильтр `status=available`
+        позволяет получить список устройств, доступных для нового сеанса.
+      operationId: getAllDevices
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Фильтр по состоянию устройства
+          schema:
+            $ref: "#/components/schemas/DeviceStatus"
+        - name: kind
+          in: query
+          required: false
+          description: Фильтр по типу устройства
+          schema:
+            $ref: "#/components/schemas/DeviceKind"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Список устройств
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                type: array
+                items:
+                  $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags: [devices]
+      summary: Регистрация устройства
+      description: |
+        Регистрирует конкретный экземпляр устройства. Идентификатор присваивает
+        сервер, серийный номер должен быть уникальным.
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceInput"
+      responses:
+        "201":
+          description: Устройство зарегистрировано
+          headers:
+            Location:
+              description: Ссылка на зарегистрированное устройство
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
 
-  # ---------- SESSION ----------
+  /devices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      tags: [devices]
+      summary: Получение устройства по id
+      operationId: getDeviceById
+      responses:
+        "200":
+          description: Найденное устройство
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags: [devices]
+      summary: Обновление устройства по id
+      operationId: updateDeviceById
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceInput"
+      responses:
+        "200":
+          description: Обновлённое устройство
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags: [devices]
+      summary: Снятие устройства с регистрации
+      operationId: deleteDeviceById
+      responses:
+        "204":
+          description: Устройство снято с регистрации
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  # ---------- Session ----------
   /sessions:
     get:
       tags: [sessions]
@@ -208,43 +287,46 @@ paths:
       parameters:
         - name: subjectId
           in: query
-          description: Фильтр по id субъекта
           required: false
+          description: Фильтр по субъекту
           schema:
             type: string
             format: uuid
-        - name: limit
+        - name: deviceId
           in: query
-          description: Кол-во возвращаемых объектов. По умолчанию 100
           required: false
+          description: Фильтр по устройству
           schema:
-            type: integer
-            format: int64
-        - name: offset
-          in: query
-          description: Сколько объектов от начала необходимо пропустить
-          required: false
-          schema:
-            type: integer
-            format: int64
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
-          description: Список полученных сеансов
+          description: Список сеансов
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
     post:
       tags: [sessions]
-      summary: Создание нового сеанса
+      summary: Создание сеанса
+      description: |
+        Создаёт сеанс мониторинга. Поддерживаются два варианта тела запроса:
+
+        * `application/json` — создаётся пустой сеанс, данные загружаются позже
+          через `POST /sessions/{sessionId}/recordings`;
+        * `multipart/form-data` — метаданные сеанса и файлы с данными для
+          распознавания передаются одним запросом.
+
+        Идентификатор сеанса присваивает сервер. Если файлы приложены, сеанс
+        создаётся со статусом `processing`.
       operationId: createSession
       requestBody:
         required: true
@@ -252,39 +334,73 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SessionInput"
+          multipart/form-data:
+            schema:
+              type: object
+              required: [subjectId, deviceId, startedAt, files]
+              properties:
+                subjectId:
+                  type: string
+                  format: uuid
+                  description: Id субъекта
+                deviceId:
+                  type: string
+                  format: uuid
+                  description: Id зарегистрированного устройства
+                startedAt:
+                  type: string
+                  format: date-time
+                  description: Время начала сеанса
+                finishedAt:
+                  type: string
+                  format: date-time
+                  description: Время окончания сеанса
+                files:
+                  type: array
+                  description: Файлы с данными для распознавания
+                  items:
+                    type: string
+                    format: binary
+            encoding:
+              files:
+                contentType: image/jpeg, image/png, video/mp4, audio/wav
       responses:
         "201":
           description: Сеанс создан
+          headers:
+            Location:
+              description: Ссылка на созданный сеанс
+              schema:
+                type: string
+                format: uri-reference
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Session"
         "400":
-          description: Некорректные данные запроса
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Субъект или устройство не найдены
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-  /sessions/{sessionId}:
+  /sessions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
     get:
       tags: [sessions]
       summary: Получение сеанса по id
       operationId: getSessionById
-      parameters:
-        - name: sessionId
-          in: path
-          required: true
-          description: Id сеанса
-          schema:
-            type: string
-            format: uuid
       responses:
         "200":
           description: Найденный сеанс
@@ -293,168 +409,286 @@ paths:
               schema:
                 $ref: "#/components/schemas/Session"
         "404":
-          description: Сеанс не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
       tags: [sessions]
-      summary: Обновление сеанса по id
-      operationId: updateSessionById
-      parameters:
-        - name: sessionId
-          in: path
-          required: true
-          description: Id сеанса
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SessionInput"
+      summary: Удаление сеанса по id
+      description: |
+        Удаляет сеанс вместе с его загруженными данными и результатами
+        распознавания.
+      operationId: deleteSessionById
+      responses:
+        "204":
+          description: Сеанс удалён
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /sessions/{id}/close:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    post:
+      tags: [sessions]
+      summary: Закрытие сеанса по id
+      description: |
+        Закрывает сеанс. Время окончания сеанса (`finishedAt`) проставляет сам
+        сервис по моменту вызова, клиент его не передаёт. После закрытия
+        загрузка новых данных в сеанс невозможна — `POST
+        /sessions/{sessionId}/recordings` ответит `409`.
+
+        Операция не идемпотентна по состоянию: повторное закрытие уже
+        закрытого сеанса возвращает `409`.
+      operationId: closeSessionById
       responses:
         "200":
-          description: Обновленный сеанс
+          description: Закрытый сеанс
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Session"
         "404":
-          description: Сеанс не найден
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Сеанс уже закрыт
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         default:
-          description: Непредвиденная ошибка
+          $ref: "#/components/responses/UnexpectedError"
+
+  # ---------- Recording (загрузка данных для распознавания) ----------
+  /sessions/{sessionId}/recordings:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        description: Id сеанса
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [recordings]
+      summary: Получение загруженных данных сеанса
+      description: Возвращает список загрузок сеанса и состояние их обработки.
+      operationId: getSessionRecordings
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Список загрузок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recording"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags: [recordings]
+      summary: Загрузка данных для распознавания
+      description: |
+        Загружает файл с данными (кадр, видео- или аудиозапись) в сеанс.
+        Распознавание выполняется асинхронно, поэтому сервис отвечает
+        `202 Accepted` и возвращает загрузку со статусом `pending`.
+        Готовые результаты появляются в `/emotion-records?sessionId={sessionId}`.
+
+        Проверка времени загрузки:
+
+        - сеанс закрыт (`finishedAt` заполнен) — `409`, новые данные в
+          закрытый сеанс не принимаются;
+        - `capturedAt` раньше `startedAt` сеанса или позже его `finishedAt` —
+          `422`, данные не относятся к этому сеансу;
+        - `capturedAt` не передан — сервис приравнивает его к времени загрузки,
+          и проверка границ выполняется по нему.
+      operationId: uploadSessionRecording
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Файл с данными для распознавания
+                capturedAt:
+                  type: string
+                  format: date-time
+                  description: Время съёма данных устройством
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, video/mp4, audio/wav
+      responses:
+        "202":
+          description: Данные приняты, распознавание поставлено в очередь
+          headers:
+            Location:
+              description: Ссылка на созданную загрузку
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Сеанс закрыт, загрузка данных невозможна
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          description: Время съёма данных не попадает в границы сеанса
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /recordings/{id}:
+    parameters:
+      - $ref: "#/components/parameters/RecordingId"
+    get:
+      tags: [recordings]
+      summary: Получение загрузки по id
+      description: Позволяет отследить состояние обработки загруженных данных.
+      operationId: getRecordingById
+      responses:
+        "200":
+          description: Найденная загрузка
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
     delete:
-      tags: [sessions]
-      summary: Удаление сеанса по id
-      operationId: deleteSessionById
-      parameters:
-        - name: sessionId
-          in: path
-          required: true
-          description: Id сеанса
-          schema:
-            type: string
-            format: uuid
+      tags: [recordings]
+      summary: Удаление загруженных данных
+      operationId: deleteRecordingById
       responses:
         "204":
-          description: Сеанс удален
+          description: Загрузка удалена
         "404":
-          description: Сеанс не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-  # ---------- EMOTION RECORD ----------
+  /recordings/{id}/content:
+    parameters:
+      - $ref: "#/components/parameters/RecordingId"
+    get:
+      tags: [recordings]
+      summary: Скачивание загруженного файла
+      operationId: downloadRecordingContent
+      responses:
+        "200":
+          description: Содержимое загруженного файла
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  # ---------- EmotionRecord (только чтение) ----------
   /emotion-records:
     get:
       tags: [emotion-records]
-      summary: Получение всех записей об эмоциях
+      summary: Получение записей об эмоциях
+      description: |
+        Записи создаёт сервис в результате распознавания загруженных данных,
+        поэтому коллекция доступна только для чтения.
       operationId: getAllEmotionRecords
       parameters:
         - name: sessionId
           in: query
-          description: Фильтр по id сеанса
           required: false
+          description: Фильтр по сеансу
           schema:
             type: string
             format: uuid
-        - name: limit
+        - name: subjectId
           in: query
-          description: Кол-во возвращаемых объектов. По умолчанию 100
           required: false
+          description: Фильтр по субъекту
+          schema:
+            type: string
+            format: uuid
+        - name: emotionTypeId
+          in: query
+          required: false
+          description: Фильтр по типу эмоции
           schema:
             type: integer
             format: int64
-        - name: offset
+        - name: from
           in: query
-          description: Сколько объектов от начала необходимо пропустить
           required: false
+          description: Начало интервала времени фиксации
           schema:
-            type: integer
-            format: int64
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Конец интервала времени фиксации
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
-          description: Список полученных записей об эмоциях
+          description: Список записей
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/EmotionRecord"
-        default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    post:
-      tags: [emotion-records]
-      summary: Создание новой записи об эмоции
-      operationId: createEmotionRecord
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmotionRecordInput"
-      responses:
-        "201":
-          description: Запись создана
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EmotionRecord"
         "400":
-          description: Некорректные данные запроса
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/BadRequest"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-  /emotion-records/{recordId}:
+  /emotion-records/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id записи
+        schema:
+          type: string
+          format: uuid
     get:
       tags: [emotion-records]
       summary: Получение записи об эмоции по id
       operationId: getEmotionRecordById
-      parameters:
-        - name: recordId
-          in: path
-          required: true
-          description: Id записи
-          schema:
-            type: string
-            format: uuid
       responses:
         "200":
           description: Найденная запись
@@ -463,106 +697,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/EmotionRecord"
         "404":
-          description: Запись не найдена
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      tags: [emotion-records]
-      summary: Обновление записи об эмоции по id
-      operationId: updateEmotionRecordById
-      parameters:
-        - name: recordId
-          in: path
-          required: true
-          description: Id записи
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmotionRecordInput"
-      responses:
-        "200":
-          description: Обновленная запись
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EmotionRecord"
-        "404":
-          description: Запись не найдена
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    delete:
-      tags: [emotion-records]
-      summary: Удаление записи об эмоции по id
-      operationId: deleteEmotionRecordById
-      parameters:
-        - name: recordId
-          in: path
-          required: true
-          description: Id записи
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "204":
-          description: Запись удалена
-        "404":
-          description: Запись не найдена
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-  # ---------- EMOTION TYPE ----------
+  # ---------- EmotionType (справочник, только чтение) ----------
   /emotion-types:
     get:
       tags: [emotion-types]
       summary: Получение всех типов эмоций
+      description: |
+        Справочник распознаваемых эмоций. Список определяется возможностями
+        сервиса распознавания и пополняется его стороной, поэтому через
+        публичное API доступно только чтение.
       operationId: getAllEmotionTypes
-      parameters:
-        - name: limit
-          in: query
-          description: Кол-во возвращаемых объектов. По умолчанию 100
-          required: false
-          schema:
-            type: integer
-            format: int64
-        - name: offset
-          in: query
-          description: Сколько объектов от начала необходимо пропустить
-          required: false
-          schema:
-            type: integer
-            format: int64
       responses:
         "200":
-          description: Список полученных типов эмоций
+          description: Список типов эмоций
           content:
             application/json:
               schema:
@@ -570,54 +721,21 @@ paths:
                 items:
                   $ref: "#/components/schemas/EmotionType"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    post:
-      tags: [emotion-types]
-      summary: Создание нового типа эмоции
-      operationId: createEmotionType
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmotionTypeInput"
-      responses:
-        "201":
-          description: Тип эмоции создан
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EmotionType"
-        "400":
-          description: Некорректные данные запроса
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-  /emotion-types/{emotionTypeId}:
+  /emotion-types/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id типа эмоции
+        schema:
+          type: integer
+          format: int64
     get:
       tags: [emotion-types]
       summary: Получение типа эмоции по id
       operationId: getEmotionTypeById
-      parameters:
-        - name: emotionTypeId
-          in: path
-          required: true
-          description: Id типа эмоции
-          schema:
-            type: integer
-            format: int64
       responses:
         "200":
           description: Найденный тип эмоции
@@ -626,97 +744,119 @@ paths:
               schema:
                 $ref: "#/components/schemas/EmotionType"
         "404":
-          description: Тип эмоции не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NotFound"
         default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      tags: [emotion-types]
-      summary: Обновление типа эмоции по id
-      operationId: updateEmotionTypeById
-      parameters:
-        - name: emotionTypeId
-          in: path
-          required: true
-          description: Id типа эмоции
-          schema:
-            type: integer
-            format: int64
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmotionTypeInput"
-      responses:
-        "200":
-          description: Обновленный тип эмоции
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EmotionType"
-        "404":
-          description: Тип эмоции не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    delete:
-      tags: [emotion-types]
-      summary: Удаление типа эмоции по id
-      operationId: deleteEmotionTypeById
-      parameters:
-        - name: emotionTypeId
-          in: path
-          required: true
-          description: Id типа эмоции
-          schema:
-            type: integer
-            format: int64
-      responses:
-        "204":
-          description: Тип эмоции удален
-        "404":
-          description: Тип эмоции не найден
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        default:
-          description: Непредвиденная ошибка
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/UnexpectedError"
 
-# ============================================================
-# COMPONENTS OBJECT - модель данных
-# ============================================================
+# ===== COMPONENTS OBJECT =====
 components:
+
+  # ---------- Переиспользуемые параметры ----------
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Максимальное количество элементов в ответе
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Смещение от начала коллекции
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        default: 0
+    SubjectId:
+      name: id
+      in: path
+      required: true
+      description: Id субъекта
+      schema:
+        type: string
+        format: uuid
+    DeviceId:
+      name: id
+      in: path
+      required: true
+      description: Id устройства
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: id
+      in: path
+      required: true
+      description: Id сеанса
+      schema:
+        type: string
+        format: uuid
+    RecordingId:
+      name: id
+      in: path
+      required: true
+      description: Id загрузки
+      schema:
+        type: string
+        format: uuid
+
+  # ---------- Переиспользуемые ответы ----------
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Конфликт состояния ресурса
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PayloadTooLarge:
+      description: Размер загружаемых данных превышает допустимый
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnsupportedMediaType:
+      description: Формат загружаемых данных не поддерживается
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnexpectedError:
+      description: Ошибка
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  # ---------- Схемы ----------
   schemas:
 
     Subject:
       type: object
-      description: Человек, которого сканируем
-      required: [id, fullName, createdAt]
+      required: [id, fullName]
       properties:
         id:
           type: string
           format: uuid
-          description: Уникальный идентификатор субъекта
+          description: Идентификатор субъекта, присваивается сервером
         fullName:
           type: string
           description: ФИО субъекта
@@ -724,162 +864,255 @@ components:
           type: string
           format: date
           description: Дата рождения
-        gender:
-          type: string
-          description: Пол субъекта
-          enum: [MALE, FEMALE, UNKNOWN]
-        createdAt:
-          type: string
-          format: date-time
-          description: Дата и время регистрации субъекта в системе
 
     SubjectInput:
       type: object
-      description: Данные для создания/обновления субъекта
       required: [fullName]
       properties:
         fullName:
           type: string
+          minLength: 1
+          description: ФИО субъекта
         birthDate:
           type: string
           format: date
-        gender:
+          description: Дата рождения
+
+    DeviceKind:
+      type: string
+      description: Тип данных, которые снимает устройство
+      enum: [camera, microphone, wristband, eeg]
+
+    DeviceStatus:
+      type: string
+      description: Состояние устройства
+      enum: [available, busy, offline]
+
+    Device:
+      type: object
+      description: Конкретный зарегистрированный экземпляр устройства съёма данных
+      required: [id, serialNumber, model, kind, status, registeredAt]
+      properties:
+        id:
           type: string
-          enum: [MALE, FEMALE, UNKNOWN]
+          format: uuid
+          description: Идентификатор устройства, присваивается сервером
+        serialNumber:
+          type: string
+          description: Серийный номер экземпляра устройства
+        model:
+          type: string
+          description: Модель устройства
+          example: Logitech C920
+        kind:
+          $ref: "#/components/schemas/DeviceKind"
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        location:
+          type: string
+          description: Размещение устройства
+        registeredAt:
+          type: string
+          format: date-time
+          description: Время регистрации устройства в сервисе
+
+    DeviceInput:
+      type: object
+      required: [serialNumber, model, kind]
+      properties:
+        serialNumber:
+          type: string
+          minLength: 1
+          description: Серийный номер экземпляра устройства
+        model:
+          type: string
+          minLength: 1
+          description: Модель устройства
+        kind:
+          $ref: "#/components/schemas/DeviceKind"
+        location:
+          type: string
+          description: Размещение устройства
+
+    SessionStatus:
+      type: string
+      description: Состояние сеанса
+      enum: [created, processing, completed, failed]
 
     Session:
       type: object
-      description: Сеанс распознавания эмоций
       required: [id, subjectId, deviceId, startedAt, status]
       properties:
         id:
           type: string
           format: uuid
-          description: Уникальный идентификатор сеанса
+          readOnly: true
+          description: Идентификатор сеанса, присваивается сервером
         subjectId:
           type: string
           format: uuid
-          description: Id субъекта, которого сканируют
+          description: Id субъекта
         deviceId:
           type: string
-          description: Идентификатор устройства (камеры), с которого идет сканирование
+          format: uuid
+          description: Id зарегистрированного устройства
         startedAt:
           type: string
           format: date-time
-          description: Время начала сеанса
+          readOnly: true
+          description: |
+            Время начала сеанса. Проставляется сервисом при создании сеанса.
+            Хранится отдельно от времён съёма данных: сеанс может не содержать
+            ни одной загрузки, и тогда вывести время начала было бы не из чего.
         finishedAt:
           type: string
           format: date-time
-          description: Время окончания сеанса. Пусто, если сеанс еще идет
+          readOnly: true
+          description: |
+            Время окончания сеанса. Проставляется сервисом при закрытии сеанса
+            через `POST /sessions/{id}/close`. Пустое значение означает, что
+            сеанс ещё открыт и принимает данные.
         status:
-          type: string
-          description: Состояние сеанса
-          enum: [ACTIVE, FINISHED, ABORTED]
+          allOf:
+            - $ref: "#/components/schemas/SessionStatus"
+          readOnly: true
+        recordingsCount:
+          type: integer
+          format: int32
+          minimum: 0
+          readOnly: true
+          description: Количество загруженных в сеанс файлов с данными
 
     SessionInput:
       type: object
-      description: Данные для создания/обновления сеанса
-      required: [subjectId, deviceId, startedAt]
+      description: |
+        Тело запроса на создание сеанса. Времена начала и окончания сеанса не
+        передаются: `startedAt` сервис проставляет в момент создания, а
+        `finishedAt` — при закрытии через `POST /sessions/{id}/close`.
+      required: [subjectId, deviceId]
       properties:
         subjectId:
           type: string
           format: uuid
+          description: Id субъекта
         deviceId:
           type: string
-        startedAt:
-          type: string
-          format: date-time
-        finishedAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum: [ACTIVE, FINISHED, ABORTED]
+          format: uuid
+          description: Id зарегистрированного устройства
 
-    EmotionRecord:
+    RecordingStatus:
+      type: string
+      description: Состояние обработки загруженных данных
+      enum: [pending, processing, processed, failed]
+
+    Recording:
       type: object
-      description: Конкретное событие распознавания эмоции
-      required: [id, sessionId, timestamp, emotionTypeId, confidence]
+      description: Загруженный в сеанс файл с данными для распознавания
+      required: [id, sessionId, mediaType, sizeBytes, uploadedAt, status]
       properties:
         id:
           type: string
           format: uuid
-          description: Уникальный идентификатор записи
+          readOnly: true
+          description: Идентификатор загрузки, присваивается сервером
         sessionId:
           type: string
           format: uuid
-          description: Id сеанса, в котором зафиксирована эмоция
-        timestamp:
+          readOnly: true
+          description: Id сеанса, берётся из пути запроса
+        fileName:
           type: string
-          format: date-time
-          description: Момент времени, когда зафиксирована эмоция
-        emotionTypeId:
+          readOnly: true
+          description: Имя загруженного файла
+        mediaType:
+          type: string
+          readOnly: true
+          description: MIME-тип загруженных данных, определяется сервисом
+          example: image/jpeg
+        sizeBytes:
           type: integer
           format: int64
-          description: Id типа эмоции из справочника EmotionType
-        confidence:
-          type: number
-          format: float
           minimum: 0
-          maximum: 1
-          description: Уверенность модели распознавания, от 0 до 1
+          readOnly: true
+          description: Размер загруженных данных в байтах
+        capturedAt:
+          type: string
+          format: date-time
+          description: |
+            Время съёма данных устройством. Единственное время, которое может
+            передать клиент. Если не передано, сервис приравнивает его к
+            `uploadedAt`. Должно попадать в границы сеанса.
+        uploadedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Время загрузки данных в сервис, проставляется сервисом
+        status:
+          allOf:
+            - $ref: "#/components/schemas/RecordingStatus"
+          readOnly: true
+        emotionRecordsCount:
+          type: integer
+          format: int32
+          minimum: 0
+          readOnly: true
+          description: Количество распознанных по этим данным записей об эмоциях
+        errorMessage:
+          type: string
+          readOnly: true
+          description: Причина неудачного распознавания, если status = failed
 
-    EmotionRecordInput:
+    EmotionRecord:
       type: object
-      description: Данные для создания/обновления записи об эмоции
-      required: [sessionId, timestamp, emotionTypeId, confidence]
+      description: Результат распознавания, создаётся сервисом
+      required: [id, sessionId, recordingId, timestamp, emotionTypeId, confidence]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Идентификатор записи, присваивается сервером
         sessionId:
           type: string
           format: uuid
+          description: Id сеанса
+        recordingId:
+          type: string
+          format: uuid
+          description: Id загрузки, по которой получена запись
         timestamp:
           type: string
           format: date-time
+          description: Время фиксации эмоции
         emotionTypeId:
           type: integer
           format: int64
+          description: Id типа эмоции
         confidence:
           type: number
           format: float
           minimum: 0
           maximum: 1
+          description: Уверенность распознавания, от 0 до 1
 
     EmotionType:
       type: object
-      description: Справочник эмоций
+      description: Элемент справочника распознаваемых эмоций
       required: [id, code, name]
       properties:
         id:
           type: integer
           format: int64
-          description: Уникальный идентификатор типа эмоции
+          description: Идентификатор типа эмоции
         code:
           type: string
-          description: Машинный код эмоции
+          description: Код эмоции
           example: happy
         name:
           type: string
-          description: Человекочитаемое название эмоции
-          example: Радость
-        description:
-          type: string
-          description: Описание эмоции
-
-    EmotionTypeInput:
-      type: object
-      description: Данные для создания/обновления типа эмоции
-      required: [code, name]
-      properties:
-        code:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
+          description: Название эмоции
 
     Error:
       type: object
-      description: Описание ошибки
       required: [code, message]
       properties:
         code:
