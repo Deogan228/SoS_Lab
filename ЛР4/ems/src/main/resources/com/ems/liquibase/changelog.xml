@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- 1. Схема БД из лабораторной работы №2 -->
+    <changeSet id="1-schema" author="ems">
+        <createTable tableName="emotion_type">
+            <column name="id" type="BIGINT"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="code" type="VARCHAR(32)"><constraints nullable="false" unique="true"/></column>
+            <column name="name" type="VARCHAR(64)"><constraints nullable="false"/></column>
+        </createTable>
+
+        <createTable tableName="subject">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="full_name" type="VARCHAR(255)"><constraints nullable="false"/></column>
+            <column name="birth_date" type="DATE"/>
+        </createTable>
+
+        <createTable tableName="device">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="serial_number" type="VARCHAR(64)"><constraints nullable="false" unique="true"/></column>
+            <column name="model" type="VARCHAR(128)"><constraints nullable="false"/></column>
+            <column name="kind" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="location" type="VARCHAR(255)"/>
+            <column name="registered_at" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+        </createTable>
+
+        <createTable tableName="monitoring_session">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="subject_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_session_subject" references="subject(id)"/>
+            </column>
+            <column name="device_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_session_device" references="device(id)"/>
+            </column>
+            <column name="started_at" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+            <column name="finished_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="status" type="VARCHAR(16)"><constraints nullable="false"/></column>
+        </createTable>
+
+        <createTable tableName="recording">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="session_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_recording_session" references="monitoring_session(id)"/>
+            </column>
+            <column name="file_ref" type="VARCHAR(1024)"><constraints nullable="false"/></column>
+            <column name="file_name" type="VARCHAR(255)"/>
+            <column name="media_type" type="VARCHAR(64)"><constraints nullable="false"/></column>
+            <column name="size_bytes" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="captured_at" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+            <column name="uploaded_at" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="error_message" type="TEXT"/>
+        </createTable>
+
+        <createTable tableName="emotion_record">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="recording_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_emotion_record_recording" references="recording(id)"/>
+            </column>
+            <column name="emotion_type_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_emotion_record_type" references="emotion_type(id)"/>
+            </column>
+            <column name="detected_at" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+            <column name="confidence" type="REAL"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <!-- 2. Справочник типов эмоций -->
+    <changeSet id="2-emotion-types" author="ems">
+        <insert tableName="emotion_type"><column name="id" valueNumeric="1"/><column name="code" value="neutral"/><column name="name" value="Нейтральное"/></insert>
+        <insert tableName="emotion_type"><column name="id" valueNumeric="2"/><column name="code" value="happy"/><column name="name" value="Радость"/></insert>
+        <insert tableName="emotion_type"><column name="id" valueNumeric="3"/><column name="code" value="sad"/><column name="name" value="Грусть"/></insert>
+        <insert tableName="emotion_type"><column name="id" valueNumeric="4"/><column name="code" value="angry"/><column name="name" value="Злость"/></insert>
+        <insert tableName="emotion_type"><column name="id" valueNumeric="5"/><column name="code" value="fear"/><column name="name" value="Страх"/></insert>
+        <insert tableName="emotion_type"><column name="id" valueNumeric="6"/><column name="code" value="surprise"/><column name="name" value="Удивление"/></insert>
+        <insert tableName="emotion_type"><column name="id" valueNumeric="7"/><column name="code" value="disgust"/><column name="name" value="Отвращение"/></insert>
+    </changeSet>
+
+    <!-- 3. Демонстрационные данные: один завершённый сеанс с загрузками и результатами распознавания -->
+    <changeSet id="3-demo-data" author="ems">
+        <sql>
+            INSERT INTO subject (id, full_name, birth_date)
+            VALUES ('c1e7a6f0-1d2b-4c3e-8f4a-5b6c7d8e9f01', 'Смирнова Анна Сергеевна', DATE '2002-03-14');
+
+            INSERT INTO device (id, serial_number, model, kind, status, location, registered_at)
+            VALUES ('d2f8b7a1-2e3c-4d4f-9a5b-6c7d8e9f0a12', 'CAM-0001', 'Logitech C920', 'camera', 'available',
+                    'Лаборатория 2-305', CAST('2026-10-01 09:00:00+03:00' AS TIMESTAMP WITH TIME ZONE));
+
+            INSERT INTO monitoring_session (id, subject_id, device_id, started_at, finished_at, status)
+            VALUES ('e3a9c8b2-3f4d-4e5a-8b6c-7d8e9f0a1b23', 'c1e7a6f0-1d2b-4c3e-8f4a-5b6c7d8e9f01',
+                    'd2f8b7a1-2e3c-4d4f-9a5b-6c7d8e9f0a12',
+                    CAST('2026-10-01 10:00:00+03:00' AS TIMESTAMP WITH TIME ZONE),
+                    CAST('2026-10-01 10:15:00+03:00' AS TIMESTAMP WITH TIME ZONE), 'completed');
+
+            INSERT INTO recording (id, session_id, file_ref, file_name, media_type, size_bytes,
+                                   captured_at, uploaded_at, status)
+            VALUES ('f4b0d9c3-4a5e-4f6b-9c7d-8e9f0a1b2c34', 'e3a9c8b2-3f4d-4e5a-8b6c-7d8e9f0a1b23',
+                    'fs://2026/10/01/frame-001.jpg', 'frame-001.jpg', 'image/jpeg', 204800,
+                    CAST('2026-10-01 10:02:00+03:00' AS TIMESTAMP WITH TIME ZONE),
+                    CAST('2026-10-01 10:02:01+03:00' AS TIMESTAMP WITH TIME ZONE), 'processed');
+
+            INSERT INTO recording (id, session_id, file_ref, file_name, media_type, size_bytes,
+                                   captured_at, uploaded_at, status)
+            VALUES ('a5c1e0d4-5b6f-4a7c-8d8e-9f0a1b2c3d45', 'e3a9c8b2-3f4d-4e5a-8b6c-7d8e9f0a1b23',
+                    'fs://2026/10/01/frame-002.jpg', 'frame-002.jpg', 'image/jpeg', 198656,
+                    CAST('2026-10-01 10:08:00+03:00' AS TIMESTAMP WITH TIME ZONE),
+                    CAST('2026-10-01 10:08:01+03:00' AS TIMESTAMP WITH TIME ZONE), 'processed');
+
+            INSERT INTO emotion_record (id, recording_id, emotion_type_id, detected_at, confidence)
+            VALUES ('b6d2f1e5-6c7a-4b8d-9e9f-0a1b2c3d4e56', 'f4b0d9c3-4a5e-4f6b-9c7d-8e9f0a1b2c34', 2,
+                    CAST('2026-10-01 10:02:00+03:00' AS TIMESTAMP WITH TIME ZONE), 0.91);
+
+            INSERT INTO emotion_record (id, recording_id, emotion_type_id, detected_at, confidence)
+            VALUES ('c7e3a2f6-7d8b-4c9e-8f0a-1b2c3d4e5f67', 'f4b0d9c3-4a5e-4f6b-9c7d-8e9f0a1b2c34', 1,
+                    CAST('2026-10-01 10:02:00+03:00' AS TIMESTAMP WITH TIME ZONE), 0.62);
+
+            INSERT INTO emotion_record (id, recording_id, emotion_type_id, detected_at, confidence)
+            VALUES ('d8f4b3a7-8e9c-4d0f-9a1b-2c3d4e5f6a78', 'a5c1e0d4-5b6f-4a7c-8d8e-9f0a1b2c3d45', 6,
+                    CAST('2026-10-01 10:08:00+03:00' AS TIMESTAMP WITH TIME ZONE), 0.77);
+
+            INSERT INTO emotion_record (id, recording_id, emotion_type_id, detected_at, confidence)
+            VALUES ('e9a5c4b8-9f0d-4e1a-8b2c-3d4e5f6a7b89', 'a5c1e0d4-5b6f-4a7c-8d8e-9f0a1b2c3d45', 2,
+                    CAST('2026-10-01 10:08:00+03:00' AS TIMESTAMP WITH TIME ZONE), 0.55);
+        </sql>
+    </changeSet>
+</databaseChangeLog>
